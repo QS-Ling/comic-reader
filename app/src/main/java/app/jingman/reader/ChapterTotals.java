@@ -23,6 +23,7 @@ public final class ChapterTotals {
         return result;
     }
     public static int count(String html,String comic)throws IOException {
+        if(KkSource.isUrl(comic))return KkSource.detail(html,comic).chapters.size();
         return Sources.baozi(comic)?BaoziSource.detail(html,comic).paths.size():qimanChapters(html).size();
     }
 }

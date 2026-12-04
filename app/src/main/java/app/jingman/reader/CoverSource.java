@@ -21,6 +21,7 @@ public final class CoverSource {
         return cover;
     }
     public static String detail(String url) throws IOException {
+        if(KkSource.isUrl(url))return KkSource.fetch(url);
         return Sources.baozi(url)?BaoziSource.fetch(url,false):QimanSource.fetch(url,false);
     }
     public static byte[] image(String url) throws IOException { return download(url,true); }

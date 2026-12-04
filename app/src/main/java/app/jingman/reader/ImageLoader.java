@@ -71,7 +71,7 @@ public final class ImageLoader {
     }
     public static Result load(String address) throws IOException {
         URL url = new URL(address);
-        if(!"https".equals(url.getProtocol()) || (!"c-nd3-1.6wm.top".equals(url.getHost()) && !address.equals(BaoziSource.imageUrl(address,false))) || url.getUserInfo()!=null || (url.getPort()!=-1 && url.getPort()!=443))
+        if(!"https".equals(url.getProtocol()) || (!"c-nd3-1.6wm.top".equals(url.getHost()) && !address.equals(BaoziSource.imageUrl(address,false)) && !address.equals(KkSource.imageUrl(address,false))) || url.getUserInfo()!=null || (url.getPort()!=-1 && url.getPort()!=443))
             throw new IOException("Unsupported image origin");
         return download(address,null);
     }
