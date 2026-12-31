@@ -33,7 +33,7 @@ public final class ImageLoader {
         if(store==null) return load(address);
         int epoch=store.epoch();
         Result saved=store.get(chapter,address);
-        if(saved!=null) return saved;
+        if(saved!=null && !isPlaceholder(saved.bytes)) return saved;
         Result result=load(address);
         try { store.put(chapter,title,address,result,epoch); } catch(IOException ignored) { /* A full disk must not prevent online reading. */ }
         return result;
@@ -63,7 +63,19 @@ public final class ImageLoader {
         HttpError(int code){super("图片服务器返回 "+code);this.code=code;}
     }
     public static boolean missing(IOException error){return error instanceof HttpError&&(((HttpError)error).code==404||((HttpError)error).code==410);}
-    private static final String PLACEHOLDER = "4080ca5057dbf7f865082aec81e5e718045ff996dadd9c0021df31dcad418254";
+    private static final java.util.Set<String> PLACEHOLDERS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "4080ca5057dbf7f865082aec81e5e718045ff996dadd9c0021df31dcad418254",
+        "fb82337a43362f9d6014e19f1ebc5729575214ffa7e136bb635b54b7ee654f25",
+        "b39b317830a84c66321467c184b967d39907815255bb6282730c3d7cc3aee2d4"
+    ));
+    static boolean isPlaceholder(byte[] bytes) throws IOException {
+        try {
+            byte[] digest=MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder hex=new StringBuilder();
+            for(byte b:digest) hex.append(String.format(java.util.Locale.ROOT,"%02x",b & 255));
+            return PLACEHOLDERS.contains(hex.toString());
+        } catch(NoSuchAlgorithmException e) { throw new IOException(e); }
+    }
     public static final class Result {
         public final byte[] bytes;
         public final String mime;
@@ -71,9 +83,10 @@ public final class ImageLoader {
     }
     public static Result load(String address) throws IOException {
         URL url = new URL(address);
-        if(!"https".equals(url.getProtocol()) || (!"c-nd3-1.6wm.top".equals(url.getHost()) && !address.equals(BaoziSource.imageUrl(address,false)) && !address.equals(KkSource.imageUrl(address,false))) || url.getUserInfo()!=null || (url.getPort()!=-1 && url.getPort()!=443))
+        boolean baozi=address.equals(BaoziSource.imageUrl(address,false));
+        if(!"https".equals(url.getProtocol()) || (!"c-nd3-1.6wm.top".equals(url.getHost()) && !baozi && !address.equals(KkSource.imageUrl(address,false))) || url.getUserInfo()!=null || (url.getPort()!=-1 && url.getPort()!=443))
             throw new IOException("Unsupported image origin");
-        return download(address,null);
+        return download(address,baozi?BaoziSource.ORIGIN+"/":null);
     }
     private static Result download(String address,String referrer) throws IOException {
         int epoch=epoch();
@@ -98,12 +111,7 @@ public final class ImageLoader {
                 byte[] buffer=new byte[8192]; int n;
                 while((n=in.read(buffer))!=-1) { if(out.size()+n>16*1024*1024) throw new IOException("图片过大"); out.write(buffer,0,n); }
                 byte[] bytes=out.toByteArray();
-                try {
-                    byte[] digest=MessageDigest.getInstance("SHA-256").digest(bytes);
-                    StringBuilder hex=new StringBuilder();
-                    for(byte b:digest) hex.append(String.format(java.util.Locale.ROOT,"%02x",b & 255));
-                    if(PLACEHOLDER.equals(hex.toString())) throw new IOException("图片服务器返回了提示图，请重试");
-                } catch(NoSuchAlgorithmException e) { throw new IOException(e); }
+                if(isPlaceholder(bytes)) throw new IOException("图片服务器返回了提示图，请重试");
                 Result result=new Result(bytes,type.split(";")[0]);
                 rememberIfCurrent(epoch,address,result);
                 complete=true;
